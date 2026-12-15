@@ -5,6 +5,7 @@ var deepcopy = require('deepcopy');
 var Helper = require('./../lib/helper.js');
 var unidecode = require('unidecode');
 var sharp = require("sharp");
+var path = require('path');
 
 module.exports = function(grunt) {
   function nameToID(name) {
@@ -330,23 +331,52 @@ module.exports = function(grunt) {
   }
 
   function doResize() {
+    var done = this.async();
+    var jobs = [];
     grunt.file.mkdir('./build/images');
     grunt.file.recurse('./build/raw/images', function(abspath, rootdir, subdir, filename) {
-      if (filename.endsWith('.png')) {
-        if (filename === "arrowicon.png") {
-          sharp(abspath)
-            .resize(16, 16)
-            .toFile(`./build/images/${filename}`)
-            .catch(err => grunt.log.writeln("Error " + err + ", processing: " + filename));
-        } else {
-          sharp(abspath)
-            .resize({height: 80})
-            .toFile(`./build/images/${filename}`)
-            .catch(err => grunt.log.writeln("Error " + err + ", processing: " + filename));
-        }
-      } else {
+      if (!filename.endsWith('.png')) {
         grunt.log.writeln("Non-png found: " + filename);
+        return;
       }
+      var image = sharp(abspath);
+      if (filename === "arrowicon.png") {
+        image = image.resize(16, 16);
+      } else {
+        image = image.resize({height: 80});
+      }
+      jobs.push(
+        image.toFile('./build/images/' + filename).catch(function(err) {
+          throw new Error(filename + ': ' + err.message);
+        })
+      );
+    });
+    Promise.all(jobs).then(function() {
+      grunt.log.ok('Resized ' + jobs.length + ' images.');
+      done();
+    }).catch(function(err) {
+      grunt.log.error(err.message);
+      done(false);
+    });
+  }
+
+  function buildWebp() {
+    var done = this.async();
+    var dir = './build/images';
+    var files = grunt.file.expand({cwd: dir}, '**/*.png');
+    Promise.all(files.map(function(file) {
+      return sharp(path.join(dir, file))
+        .webp({quality: 50})
+        .toFile(path.join(dir, file.replace(/\.png$/, '.webp')))
+        .catch(function(err) {
+          throw new Error(file + ': ' + err.message);
+        });
+    })).then(function() {
+      grunt.log.ok('Created ' + files.length + ' WebP images.');
+      done();
+    }).catch(function(err) {
+      grunt.log.error(err.message);
+      done(false);
     });
   }
 
@@ -360,9 +390,10 @@ module.exports = function(grunt) {
     recent: buildRecent,
     metadata: buildMetadata,
     resize: doResize,
+    webp: buildWebp,
     'build-data': ['tournaments', 'players', 'recent'],
-    default: ['build-data', 'copy', 'resize', 'css', 'js', 'json', 'imagemin:dynamic'],
-    dist: ['build-data', 'copy', 'resize', 'css', 'jsProd', 'json', 'imagemin:dynamic'],
+    default: ['build-data', 'copy', 'resize', 'css', 'js', 'json', 'webp'],
+    dist: ['build-data', 'copy', 'resize', 'css', 'jsProd', 'json', 'webp'],
     serve: ['default', 'connect'],
     prod: ['env:production', 'dist', 'uglify']
   };

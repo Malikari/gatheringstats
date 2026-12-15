@@ -4,7 +4,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 
 const PlayerBadge = ({activeBadge}) => {
-  let title, classVal = "";
+  let title, classVal;
   if (activeBadge === 'mpl') {
     title = 'MPL';
     classVal = 'fas fa-trophy';

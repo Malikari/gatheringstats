@@ -79,9 +79,6 @@ const HallOfFame = () => {
           if (prev.value !== player.stats[col]) {
             prev.value = player.stats[col];
             prev.index = index;
-            ++index;
-          } else {
-            index = null;
           }
           return (
             <tr key={player.id}>

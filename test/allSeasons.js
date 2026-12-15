@@ -22,7 +22,7 @@ fs.readdirSync(DIR).forEach(file => {
     }
 
   } catch (e) {
-    console.error("Ungültiges JSON:", file);
+    console.error("Ungültiges JSON:", file, e.message);
   }
 });
 
